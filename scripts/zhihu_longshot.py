@@ -9,14 +9,15 @@ import re
 import sys
 import time
 import glob
+import json
 import subprocess
 
 import numpy as np
 import cv2
 from PIL import Image
 
-ADB = os.environ.get("ADB", r"D:\DSH\tools\platform-tools\adb.exe")
-SERIAL = os.environ.get("ADB_SERIAL", "127.0.0.1:16384")
+ADB = r"D:\DSH\tools\platform-tools\adb.exe"
+SERIAL = "127.0.0.1:16384"
 
 TOP_CROP = 120      # 顶部导航栏以下
 BOTTOM_CROP = 1845  # 底部操作栏以上
@@ -185,9 +186,11 @@ def crop(img, bottom=None):
 
 
 def stitch(imgs, verbose=True):
-    """用 PIL 增量拼接，避免整图 numpy 拷贝导致内存爆炸"""
+    """用 PIL 增量拼接，避免整图 numpy 拷贝导致内存爆炸
+    返回 (长图, 每屏在长图中的起点 y 列表)"""
     if not imgs:
-        return None
+        return None, []
+    offsets = [0]
     result = imgs[0].convert("RGB")
     for i, img in enumerate(imgs[1:], 1):
         img = img.convert("RGB")
@@ -213,13 +216,15 @@ def stitch(imgs, verbose=True):
         out.paste(img, (0, y))
         result = out
         del out
-    return result
+        offsets.append(y)
+    return result, offsets
 
 
 def capture(out_png, workdir=None):
     workdir = workdir or os.path.dirname(os.path.abspath(out_png))
     os.makedirs(workdir, exist_ok=True)
     shots = []
+    img_marks = []   # (屏序号, 裁剪图内 y0, y1) 图片块位置
     prev = None
     end_y = None
     ended = False
@@ -245,13 +250,22 @@ def capture(out_png, workdir=None):
             anonymize_author(img, nodes)
             bottom = min(end_y + 58, BOTTOM_CROP) if (ended and end_y) else BOTTOM_CROP
             cur = img.crop((0, top, img.width, bottom))
+            local_off = top
         else:
+            local_off = TOP_CROP
             if ended and end_y and end_y > TOP_CROP:
                 # 截到"编辑于/发布于"那一行，含该行整行
                 cut = min(end_y + 58, BOTTOM_CROP)
                 cur = img.crop((0, TOP_CROP, img.width, cut))
             else:
                 cur = crop(img)
+
+        # 记下图片块在裁剪图里的位置，切片时避开它们
+        for (_t, _d, _x1, _y1, _x2, _y2) in nodes:
+            if _d == "图片":
+                ly0, ly1 = _y1 - local_off, _y2 - local_off
+                if ly1 > 0 and ly0 < cur.height:
+                    img_marks.append((len(shots), max(0, ly0), min(cur.height, ly1)))
 
         if prev is not None and not ended:
             h = min(cur.height, prev.height)
@@ -271,12 +285,27 @@ def capture(out_png, workdir=None):
         time.sleep(1.6)
 
     print(f"共 {len(shots)} 屏，拼接...")
-    big = stitch(shots)
+    big, offsets = stitch(shots)
     if big is None:
         print("无内容")
         return False
     big.save(out_png, quality=88)
-    print(f"完成: {out_png}  {big.width}x{big.height}")
+    # 把图片块位置换算到长图坐标，写 sidecar
+    merged = []
+    for (_i, _y0, _y1) in img_marks:
+        if _i < len(offsets):
+            a, b = offsets[_i] + _y0, offsets[_i] + _y1
+            if merged and a <= merged[-1][1] + 4:
+                merged[-1][1] = max(merged[-1][1], b)
+            else:
+                merged.append([a, b])
+    block_path = os.path.splitext(out_png)[0] + "_blocks.json"
+    try:
+        with open(block_path, "w", encoding="utf-8") as f:
+            json.dump({"height": big.height, "images": merged}, f)
+    except Exception as e:
+        print("  [warn] blocks 写入失败:", e)
+    print(f"完成: {out_png}  {big.width}x{big.height}  图片块 {len(merged)} 个")
     for t in glob.glob(os.path.join(workdir, "_cap_*.png")):
         try:
             os.remove(t)

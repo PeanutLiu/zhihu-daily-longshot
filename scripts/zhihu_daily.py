@@ -34,7 +34,7 @@ def is_topic_ok(t):
 
 
 def pick_cards():
-    nodes = dump_nodes(os.path.join(tempfile.gettempdir(), "_zhihu_u_feed.xml"))
+    nodes = dump_nodes(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_u_feed.xml"))
     cand = []
     for (t, d, x1, y1, x2, y2) in nodes:
         if not t:
@@ -53,12 +53,6 @@ def pick_cards():
         cand.append((y1, t, (x1 + x2) // 2, (y1 + y2) // 2))
     cand.sort()
     return cand
-
-
-OUT_ROOT = os.environ.get(
-    "ZHIHU_OUT",
-    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "out"),
-)
 
 
 def generate_index(outdir):
@@ -96,7 +90,7 @@ def generate_index(outdir):
 
 
 def main(n=20):
-    outdir = os.path.join(OUT_ROOT, datetime.date.today().isoformat())
+    outdir = os.path.join(r"D:\自媒体\zhihu-shot", datetime.date.today().isoformat())
     os.makedirs(outdir, exist_ok=True)
     day = os.path.basename(outdir)
     done = 0

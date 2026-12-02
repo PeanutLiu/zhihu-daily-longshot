@@ -59,16 +59,22 @@ Log "知乎已打开"
 # 4. 采集
 Set-Location (Join-Path $dir "scripts")
 $env:PYTHONIOENCODING = "utf-8"
+$env:OPENBLAS_NUM_THREADS = "1"
+$env:OMP_NUM_THREADS = "1"
 if (-not $env:ZHIHU_OUT) { $env:ZHIHU_OUT = $dir }
 $out = & python zhihu_daily.py $count 2>&1
 $out | ForEach-Object { Log $_ }
 
-# 5. 汇总
+# 5. 切成推特竖图 1080x1350（不切断图片，放不下整张移到下一页）
 $day = Get-Date -Format "yyyy-MM-dd"
 $outdir = Join-Path $dir $day
 if (Test-Path $outdir) {
-    $files = Get-ChildItem $outdir -Filter "answer_*.png"
-    Log ("采集完成: " + $files.Count + " 张长图 -> " + $outdir)
+    Log "开始切片 1080x1350 ..."
+    $tw = & python zhihu_twitter.py $outdir 2>&1
+    $tw | ForEach-Object { Log $_ }
+    $longs = Get-ChildItem $outdir -Filter "*.png" | Where-Object { $_.Name -notmatch '-\d{2}\.png$' }
+    $tiles = Get-ChildItem $outdir -Filter "*.png" | Where-Object { $_.Name -match '-\d{2}\.png$' }
+    Log ("采集完成: " + $longs.Count + " 条长图, " + $tiles.Count + " 张推特图 -> " + $outdir)
 } else {
     Log "没有生成任何长图"
 }
