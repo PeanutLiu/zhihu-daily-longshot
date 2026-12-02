@@ -8,6 +8,7 @@ import sys
 import time
 import datetime
 
+from PIL import Image
 from zhihu_longshot import sh, dump_nodes, capture
 
 SKIP_WORDS = ("赞同", "收藏", "评论", "关注", "推荐", "热榜", "故事", "圈子",
