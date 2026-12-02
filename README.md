@@ -53,7 +53,19 @@ python scripts/zhihu_daily.py 20
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_daily.ps1
 ```
 
-产物默认在仓库根目录的 `yyyy-MM-dd/` 下：`answer_NN.png` + `_titles.txt`。
+产物默认在仓库根目录，每天一个文件夹，文件名是 `日期-番号.png`：
+
+```
+out/
+  2026-12-03/
+    2026-12-03-01.png
+    2026-12-03-02.png
+    ...
+    index.md         当天清单（标题 + 尺寸）
+    _titles.txt      断点续采用
+  2026-12-04/
+    ...
+```
 
 ## 配置（环境变量）
 

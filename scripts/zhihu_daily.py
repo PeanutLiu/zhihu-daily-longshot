@@ -6,7 +6,6 @@
 import os
 import sys
 import time
-import tempfile
 import datetime
 
 from zhihu_longshot import sh, dump_nodes, capture
@@ -34,8 +33,7 @@ def is_topic_ok(t):
 
 
 def pick_cards():
-    tmp = os.path.join(tempfile.gettempdir(), "_zhihu_u_feed.xml")
-    nodes = dump_nodes(tmp)
+    nodes = dump_nodes(os.path.join(tempfile.gettempdir(), "_zhihu_u_feed.xml"))
     cand = []
     for (t, d, x1, y1, x2, y2) in nodes:
         if not t:
@@ -62,9 +60,44 @@ OUT_ROOT = os.environ.get(
 )
 
 
+def generate_index(outdir):
+    """在日期目录里生成 index.md 清单；文件名规则 <日期>-<序号>.png"""
+    day = os.path.basename(outdir)
+    titles = {}
+    tf = os.path.join(outdir, "_titles.txt")
+    if os.path.exists(tf):
+        for line in open(tf, encoding="utf-8"):
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) >= 2:
+                titles[parts[0].strip()] = parts[1].strip()
+    files = sorted(f for f in os.listdir(outdir)
+                   if f.startswith(day + "-") and f.endswith(".png"))
+    lines = [
+        "# 知乎高赞回答长图 · " + day,
+        "",
+        "共 %d 条，每条为一张竖版长图（从问题标题截到回答末尾时间行）。" % len(files),
+        "",
+        "| # | 文件 | 标题 | 尺寸 |",
+        "|---|---|---|---|",
+    ]
+    for f in files:
+        key = f[:-4]
+        try:
+            im = Image.open(os.path.join(outdir, f))
+            size = f"{im.width}x{im.height}"
+        except Exception:
+            size = "-"
+        lines.append("| %s | %s | %s | %s |" % (
+            key.split("-")[-1], f, titles.get(key, "").replace("|", "/"), size))
+    with open(os.path.join(outdir, "index.md"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines))
+    print("清单已生成: " + os.path.join(outdir, "index.md"))
+
+
 def main(n=20):
     outdir = os.path.join(OUT_ROOT, datetime.date.today().isoformat())
     os.makedirs(outdir, exist_ok=True)
+    day = os.path.basename(outdir)
     done = 0
     seen = set()
     tf = os.path.join(outdir, "_titles.txt")
@@ -95,7 +128,7 @@ def main(n=20):
         print(f"[{idx}/{n}] 卡片: {t[:34]} @({cx},{cy})")
         sh("shell", "input", "tap", str(cx), str(cy))
         time.sleep(5)
-        out = os.path.join(outdir, "answer_%02d.png" % idx)
+        out = os.path.join(outdir, "%s-%02d.png" % (day, idx))
         ok = capture(out)
         sh("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(2.5)
@@ -103,12 +136,13 @@ def main(n=20):
             done += 1
             seen.add(t)
             with open(os.path.join(outdir, "_titles.txt"), "a", encoding="utf-8") as f:
-                f.write(f"answer_{idx:02d}\t{t}\n")
+                f.write(f"{day}-{idx:02d}\t{t}\n")
         else:
             seen.add(t)
         sh("shell", "input", "swipe", "540", "1550", "540", "700", "600")
         time.sleep(1.8)
     print(f"完成 {done}/{n}")
+    generate_index(outdir)
 
 
 if __name__ == "__main__":

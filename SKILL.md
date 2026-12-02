@@ -32,7 +32,7 @@ python zhihu_daily.py 20
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_daily.ps1
 ```
 
-输出在 `ZHIHU_OUT`（默认仓库根目录）/`yyyy-MM-dd`/`answer_NN.png`，`_titles.txt` 记录标题，可断点续采（重跑只补没采过的）。
+输出在 `ZHIHU_OUT`（默认仓库根目录）/`yyyy-MM-dd`/ ，文件名 `<日期>-<番号>.png`（如 `2026-12-03-01.png`），同目录还有 `index.md` 清单和 `_titles.txt` 标题记录。重跑只补没采过的，可断点续采。
 
 ## 采集流程（脚本已实现）
 
