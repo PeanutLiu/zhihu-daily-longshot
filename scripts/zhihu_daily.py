@@ -1,0 +1,116 @@
+# -*- coding: utf-8 -*-
+"""
+知乎每日 20 条高赞回答长图
+流程: 推荐流 -> 逐条点开 -> 逐屏截图拼接 -> 返回 -> 下一条
+"""
+import os
+import sys
+import time
+import tempfile
+import datetime
+
+from zhihu_longshot import sh, dump_nodes, capture
+
+SKIP_WORDS = ("赞同", "收藏", "评论", "关注", "推荐", "热榜", "故事", "圈子",
+              "知识", "专栏", "直播", "北京", "邀请回答", "写回答", "搜索",
+              "回答 ·", "个回答", "编辑于", "发布于", "共有", "条评论", "万元",
+              "展开", "查看全部", "赞同了", "不感兴趣")
+
+# 海外华人受众关心的选题（标题命中任一关键词才采集）
+TOPIC_KEYWORDS = (
+    "移民", "润", "回国", "出国", "海外", "留学", "绿卡", "华侨", "华人", "外派", "签证", "护照",
+    "美国", "日本", "欧洲", "新加坡", "加拿大", "澳洲", "英国", "德国", "俄罗斯", "乌克兰", "以色列", "中东",
+    "经济", "房价", "就业", "失业", "内卷", "躺平", "消费", "工资", "物价", "裁员", "考公", "降薪", "存款",
+    "教育", "高考", "医疗", "养老", "生育", "婚姻", "彩礼", "社保", "退休",
+    "台湾", "香港", "新疆", "西藏", "大陆", "国内", "中国",
+    "文革", "大跃进", "抗战", "民国", "苏联", "改革开放", "历史", "朝鲜战争", "越战",
+    "体制", "公务员", "国企", "民营", "外交", "中美", "贸易", "关税", "战争", "军事", "政治",
+    "科技", "AI", "人工智能", "芯片", "新能源", "电动车", "制造业", "供应链",
+)
+
+
+def is_topic_ok(t):
+    return any(k in t for k in TOPIC_KEYWORDS)
+
+
+def pick_cards():
+    tmp = os.path.join(tempfile.gettempdir(), "_zhihu_u_feed.xml")
+    nodes = dump_nodes(tmp)
+    cand = []
+    for (t, d, x1, y1, x2, y2) in nodes:
+        if not t:
+            continue
+        t = t.strip()
+        if len(t) < 8 or len(t) > 120:
+            continue
+        if y1 < 260 or y2 > 1700:
+            continue
+        if any(k in t for k in SKIP_WORDS):
+            continue
+        if (x2 - x1) < 400:
+            continue
+        if not is_topic_ok(t):
+            continue
+        cand.append((y1, t, (x1 + x2) // 2, (y1 + y2) // 2))
+    cand.sort()
+    return cand
+
+
+OUT_ROOT = os.environ.get(
+    "ZHIHU_OUT",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "out"),
+)
+
+
+def main(n=20):
+    outdir = os.path.join(OUT_ROOT, datetime.date.today().isoformat())
+    os.makedirs(outdir, exist_ok=True)
+    done = 0
+    seen = set()
+    tf = os.path.join(outdir, "_titles.txt")
+    if os.path.exists(tf):
+        for line in open(tf, encoding="utf-8"):
+            parts = line.strip().split("\t")
+            if len(parts) >= 2 and parts[1]:
+                seen.add(parts[1])
+    existing = len(seen)
+    target = max(0, n - existing)
+    print(f"已有 {existing} 条，本次补 {target} 条")
+    tries = 0
+    while done < target and tries < n * 4:
+        tries += 1
+        cards = pick_cards()
+        card = None
+        for c in cards:
+            if c[1] not in seen:
+                card = c
+                break
+        if not card:
+            print(f"没有新卡片，向下滚动 (已 {existing+done}/{n})")
+            sh("shell", "input", "swipe", "540", "1550", "540", "650", "650")
+            time.sleep(2)
+            continue
+        y1, t, cx, cy = card
+        idx = existing + done + 1
+        print(f"[{idx}/{n}] 卡片: {t[:34]} @({cx},{cy})")
+        sh("shell", "input", "tap", str(cx), str(cy))
+        time.sleep(5)
+        out = os.path.join(outdir, "answer_%02d.png" % idx)
+        ok = capture(out)
+        sh("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(2.5)
+        if ok:
+            done += 1
+            seen.add(t)
+            with open(os.path.join(outdir, "_titles.txt"), "a", encoding="utf-8") as f:
+                f.write(f"answer_{idx:02d}\t{t}\n")
+        else:
+            seen.add(t)
+        sh("shell", "input", "swipe", "540", "1550", "540", "700", "600")
+        time.sleep(1.8)
+    print(f"完成 {done}/{n}")
+
+
+if __name__ == "__main__":
+    n = int(sys.argv[1]) if len(sys.argv) > 1 else 20
+    main(n)
