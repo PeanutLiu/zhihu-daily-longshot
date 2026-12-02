@@ -4,6 +4,7 @@
 流程: 推荐流 -> 逐条点开 -> 逐屏截图拼接 -> 返回 -> 下一条
 """
 import os
+import re
 import sys
 import time
 import datetime
@@ -65,15 +66,15 @@ def generate_index(outdir):
             parts = line.rstrip("\n").split("\t")
             if len(parts) >= 2:
                 titles[parts[0].strip()] = parts[1].strip()
-    files = sorted(f for f in os.listdir(outdir)
-                   if f.startswith(day + "-") and f.endswith(".png"))
+    pngs = os.listdir(outdir)
+    files = sorted(f for f in pngs if re.match(r"^\d{4}-\d{2}-\d{2}-\d{2}\.png$", f))
     lines = [
         "# 知乎高赞回答长图 · " + day,
         "",
-        "共 %d 条，每条为一张竖版长图（从问题标题截到回答末尾时间行）。" % len(files),
+        "共 %d 条，每条为一张竖版长图（从问题标题截到回答末尾时间行），并切成 1080x1350 推特竖图。" % len(files),
         "",
-        "| # | 文件 | 标题 | 尺寸 |",
-        "|---|---|---|---|",
+        "| # | 文件 | 标题 | 尺寸 | 切片 |",
+        "|---|---|---|---|---|",
     ]
     for f in files:
         key = f[:-4]
@@ -82,8 +83,9 @@ def generate_index(outdir):
             size = f"{im.width}x{im.height}"
         except Exception:
             size = "-"
-        lines.append("| %s | %s | %s | %s |" % (
-            key.split("-")[-1], f, titles.get(key, "").replace("|", "/"), size))
+        tiles = len([x for x in pngs if re.match(r"^%s-\d{2}\.png$" % re.escape(key), x)])
+        lines.append("| %s | %s | %s | %s | %d 张 |" % (
+            key.split("-")[-1], f, titles.get(key, "").replace("|", "/"), size, tiles))
     with open(os.path.join(outdir, "index.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines))
     print("清单已生成: " + os.path.join(outdir, "index.md"))

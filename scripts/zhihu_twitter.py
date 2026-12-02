@@ -106,6 +106,8 @@ def cut_positions(nonwhite: np.ndarray, height: int, blocks=None) -> list:
                 best = cand
             else:
                 best = max(y + MIN_PAGE, ideal)
+        if height - best < 150:
+            break  # 剩余内容太少，并入最后一片，避免切出一张只有一行字的图
         cuts.append(best)
         y = best
     return cuts
@@ -128,7 +130,8 @@ def load_blocks(src: str, height: int):
 def split_one(src: str, outdir=None) -> int:
     im = load_scaled(src)
     outdir = outdir or os.path.dirname(os.path.abspath(src))
-    blocks = load_blocks(src, im.height)
+    # 高度超过页面 85% 的「图片块」放不下，不予避让（否则会把整页让空）
+    blocks = [(a, b) for a, b in load_blocks(src, im.height) if b - a <= H_TARGET * 0.85]
     nonwhite = row_nonwhite(im)
     cuts = cut_positions(nonwhite, im.height, blocks)
     bounds = [0] + cuts + [im.height]
@@ -167,8 +170,8 @@ def main():
         for name in sorted(os.listdir(src)):
             if not name.lower().endswith(".png"):
                 continue
-            if "_blocks" in name or re.search(r"-\d{2}\.png$", name):
-                continue  # 跳过已切好的片和元数据
+            if "_blocks" in name or re.match(r"^\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.png$", name):
+                continue  # 跳过已切好的片和元数据（长图是 4 段数字，切片是 5 段）
             k = split_one(os.path.join(src, name))
             total += k
             print("%-30s -> %d 张" % (name, k))
