@@ -79,8 +79,8 @@ if (Test-Path $outdir) {
     $tw | ForEach-Object { Log $_ }
     # 切片后再生成一次清单，让「切片」列有数
     & python -c "import zhihu_daily as D; D.generate_index(r'$outdir')" 2>&1 | ForEach-Object { Log $_ }
-    $longs = Get-ChildItem $outdir -Filter "*.png" | Where-Object { $_.Name -notmatch '-\d{2}\.png$' }
-    $tiles = Get-ChildItem $outdir -Filter "*.png" | Where-Object { $_.Name -match '-\d{2}\.png$' }
+    $longs = Get-ChildItem $outdir -Filter "*.png" | Where-Object { $_.Name -notmatch '^\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.png$' }
+    $tiles = Get-ChildItem $outdir -Filter "*.png" | Where-Object { $_.Name -match '^\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.png$' }
     Log ("采集完成: " + $longs.Count + " 条长图, " + $tiles.Count + " 张推特图 -> " + $outdir)
 } else {
     Log "没有生成任何长图"
