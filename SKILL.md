@@ -18,7 +18,7 @@ description: 在 Windows 上用 MuMu 安卓模拟器 + adb 从知乎 App 自动�
 
 模拟器默认 adb 端口 `16384`（`ADB_SERIAL=127.0.0.1:16384`）。屏幕按 1080x1920 设计，其他分辨率需改 `TOP_CROP` / `BOTTOM_CROP` / 手指坐标。
 
-**字号**：跑 `run_daily.ps1` 会自动把模拟器系统字号设成 `font_scale=1.3`（大字号截图更适合手机阅读）；手动跑 `zhihu_longshot.py` 前记得先设一次并重启知乎，否则还是小字。
+**字号**：跑 `run_daily.ps1` 会自动把模拟器系统字号设成 `font_scale=2.0`（面向老年读者，一屏约 12 行字）；手动跑 `zhihu_longshot.py` 前记得先设一次并重启知乎，否则还是小字。改字号后卡片/摘要的行高会变，必须同步校准 `pick_cards()` 的判据。
 
 ## 用法
 
@@ -41,7 +41,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_daily.ps1
 
 ## 采集流程（脚本已实现）
 
-0. 启动前 `adb -s $serial shell settings put system font_scale 1.3`，再 `am force-stop com.zhihu.android` 重启 App 让字号生效 —— **字号放大 1.3 倍，截图在手机上看不费眼**（副作用：每屏内容变少约 25%，长图和切片相应变多）
+0. 启动前 `adb -s $serial shell settings put system font_scale 2.0`，再 `am force-stop com.zhihu.android` 重启 App 让字号生效 —— **字号放大 2 倍，老年人也能看清**（副作用：每屏内容变少约 45%，长图和切片相应变多，超长回答可能撞 `MAX_SHOTS`）
 1. `scroll_to_top()`：连拖 8 次回到回答顶部
 2. 每屏：`screencap` → `adb pull` → 裁掉顶部导航（`TOP_CROP=120`）与底部赞同栏（`BOTTOM_CROP=1845`）
 3. 相邻屏用 `cv2.matchTemplate(TM_SQDIFF_NORMED)` 在已拼图底部找重叠位置，PIL 增量 `paste` 拼接（**不要用 `np.vstack`**）
@@ -74,10 +74,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_daily.ps1
 - **长回答超过上限**：`MAX_SHOTS` 默认 80，超长图文仍可能截断。
 - **powershell 5.1 中文乱码**：`.ps1` 必须存成 UTF-8 **BOM**，脚本内日志用纯英文。
 - **切片重跑把片当输入**：目录模式下要跳过 `-\d{2}\.png$` 的文件，否则切片会被再切一次。
-- **大字号下认不出卡片（`没有新卡片，向下滚动` 死循环）**：字号 1.3 后一屏只剩 3 张卡，靠行高区分标题与摘要 —— 卡片标题单行 `h≈55`，正文摘要 3–4 行 `h≥85`。`pick_cards()` 判据：`h ≤ 70`、`x1 ≤ 70`（标题左对齐 28，作者名 73、热榜条 79 被排除）、`宽度 > 400`、`y1 ≥ 400`。
+- **大字号下认不出卡片（`没有新卡片，向下滚动` 死循环）**：`font_scale=2.0` 实测卡片标题单行 `h≈86`、两行 `h≈170`；正文摘要单行 `h≈67`、两行 `h≈135`。`pick_cards()` 判据：`70 ≤ h ≤ 105` 或 `155 ≤ h ≤ 185`、`x1 ≤ 70`（标题左对齐 28，作者名 73、热榜条 79 被排除）、`宽度 > 400`、`y1 ≥ 200`。**换字号必须重新 dump 一次校准这两个高度**。
 - **关键词过滤把候选滤空**：`TOPIC_KEYWORDS` 太严时一屏可能全不命中，主循环 `stuck ≥ 4` 自动切 `pick_cards(loose=True)`（不过滤话题）；`stuck ≥ 10` 说明滚到底了，`scroll_to_top(6)` 回顶再找。
 - **`SKIP_WORDS` 不能含「专栏」**：会误杀「新专栏预告——房间里的象群」这类正常标题；频道 tab 文本都短于 8 字，已由长度过滤挡住。
 - **`index.md` 的「切片」列全是 0**：清单在采集结束时生成、切片在其后，切完必须再跑一次 `generate_index(目录)`（`run_daily.ps1` 已把这一步补在切片之后）。
+- **补采覆盖已有长图**：`idx` 若按「标题条数 + 1」算，删掉某条后补采会撞上现存编号并覆盖文件；改用「扫描目录里最大的 `日期-NN.png` 编号 + 1」（`idx_base`）。真删乱了就用临时名重排一遍再重编号。
+- **整屏 `页面加载失败`**：知乎偶发限流/网络抖动，采到的是一张只有 `页面加载失败 / 重新加载` 的占位图（多屏时表现为「第1屏与上一屏相同，到底」）。采完必须抽查几张；命中占位图的条目删掉重采，别让它混进成品。
+- **采到专栏文章**：卡片可能是专栏而非回答（结尾是 `欢迎参与讨论`、高度只有 1 屏），不是用户要的「回答」，应剔除。
 
 ## 合规提醒
 

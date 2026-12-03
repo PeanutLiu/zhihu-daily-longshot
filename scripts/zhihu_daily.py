@@ -45,10 +45,12 @@ def pick_cards(loose=False):
         if len(t) < 8 or len(t) > 120:
             continue
         h = y2 - y1
-        # 大字号下：卡片标题单行 h≈55；正文摘要 3-4 行 h≥85。靠行高 + 左对齐区分
-        if h > 70:
+        # font_scale=2.0 实测：卡片标题单行 h≈86、两行 h≈170；正文摘要单行 h≈67、两行 h≈135
+        one_line = 70 <= h <= 105
+        two_line = 155 <= h <= 185
+        if not (one_line or two_line):
             continue
-        if y1 < 400 or y2 > 1700:
+        if y1 < 200 or y2 > 1700:
             continue
         if x1 > 70:
             continue
@@ -111,6 +113,10 @@ def main(n=20):
             if len(parts) >= 2 and parts[1]:
                 seen.add(parts[1])
     existing = len(seen)
+    # 用实际文件里最大的编号做基准，避免补采时覆盖已删除条目腾出的编号
+    nums = [int(m.group(1)) for f in os.listdir(outdir)
+            if (m := re.match(r"^%s-(\d{2})\.png$" % re.escape(day), f))]
+    idx_base = max(nums) if nums else 0
     target = max(0, n - existing)
     print(f"已有 {existing} 条，本次补 {target} 条")
     tries = 0
@@ -140,7 +146,7 @@ def main(n=20):
             continue
         stuck = 0
         y1, t, cx, cy = card
-        idx = existing + done + 1
+        idx = idx_base + done + 1
         print(f"[{idx}/{n}] 卡片: {t[:34]} @({cx},{cy})")
         sh("shell", "input", "tap", str(cx), str(cy))
         time.sleep(5)
