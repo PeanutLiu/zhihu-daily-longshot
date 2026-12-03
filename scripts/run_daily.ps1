@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Continue'
+$ErrorActionPreference = 'Continue'
 
 # 可通过环境变量覆盖，默认值为本机安装位置
 $adb    = if ($env:ADB)          { $env:ADB }          else { "D:\DSH\tools\platform-tools\adb.exe" }
@@ -77,6 +77,8 @@ if (Test-Path $outdir) {
     Log "开始切片 1080x1350 ..."
     $tw = & python zhihu_twitter.py $outdir 2>&1
     $tw | ForEach-Object { Log $_ }
+    # 切片后再生成一次清单，让「切片」列有数
+    & python -c "import zhihu_daily as D; D.generate_index(r'$outdir')" 2>&1 | ForEach-Object { Log $_ }
     $longs = Get-ChildItem $outdir -Filter "*.png" | Where-Object { $_.Name -notmatch '-\d{2}\.png$' }
     $tiles = Get-ChildItem $outdir -Filter "*.png" | Where-Object { $_.Name -match '-\d{2}\.png$' }
     Log ("采集完成: " + $longs.Count + " 条长图, " + $tiles.Count + " 张推特图 -> " + $outdir)

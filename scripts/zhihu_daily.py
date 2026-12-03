@@ -10,10 +10,10 @@ import time
 import datetime
 
 from PIL import Image
-from zhihu_longshot import sh, dump_nodes, capture
+from zhihu_longshot import sh, dump_nodes, capture, scroll_to_top
 
 SKIP_WORDS = ("赞同", "收藏", "评论", "关注", "推荐", "热榜", "故事", "圈子",
-              "知识", "专栏", "直播", "北京", "邀请回答", "写回答", "搜索",
+              "知识", "直播", "北京", "邀请回答", "写回答", "搜索",
               "回答 ·", "个回答", "编辑于", "发布于", "共有", "条评论", "万元",
               "展开", "查看全部", "赞同了", "不感兴趣")
 
@@ -34,7 +34,8 @@ def is_topic_ok(t):
     return any(k in t for k in TOPIC_KEYWORDS)
 
 
-def pick_cards():
+def pick_cards(loose=False):
+    """loose=True 时不按海外华人话题关键词过滤（候选不足时兜底，防死循环）"""
     nodes = dump_nodes(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_u_feed.xml"))
     cand = []
     for (t, d, x1, y1, x2, y2) in nodes:
@@ -43,13 +44,19 @@ def pick_cards():
         t = t.strip()
         if len(t) < 8 or len(t) > 120:
             continue
-        if y1 < 260 or y2 > 1700:
+        h = y2 - y1
+        # 大字号下：卡片标题单行 h≈55；正文摘要 3-4 行 h≥85。靠行高 + 左对齐区分
+        if h > 70:
+            continue
+        if y1 < 400 or y2 > 1700:
+            continue
+        if x1 > 70:
             continue
         if any(k in t for k in SKIP_WORDS):
             continue
         if (x2 - x1) < 400:
             continue
-        if not is_topic_ok(t):
+        if not loose and not is_topic_ok(t):
             continue
         cand.append((y1, t, (x1 + x2) // 2, (y1 + y2) // 2))
     cand.sort()
@@ -107,19 +114,31 @@ def main(n=20):
     target = max(0, n - existing)
     print(f"已有 {existing} 条，本次补 {target} 条")
     tries = 0
-    while done < target and tries < n * 4:
+    stuck = 0
+    while done < target and tries < n * 8:
         tries += 1
-        cards = pick_cards()
+        loose = stuck >= 4
+        cards = pick_cards(loose=loose)
         card = None
         for c in cards:
             if c[1] not in seen:
                 card = c
                 break
         if not card:
-            print(f"没有新卡片，向下滚动 (已 {existing+done}/{n})")
+            print(f"没有新卡片，向下滚动 (已 {existing+done}/{n})" + ("，已放宽话题过滤" if loose else ""))
             sh("shell", "input", "swipe", "540", "1550", "540", "650", "650")
             time.sleep(2)
+            stuck += 1
+            if stuck >= 10:
+                # 滚到底了：回到顶部重新找
+                print("连续无候选，回到推荐流顶部重新找")
+                try:
+                    scroll_to_top(6)
+                except Exception:
+                    pass
+                stuck = 0
             continue
+        stuck = 0
         y1, t, cx, cy = card
         idx = existing + done + 1
         print(f"[{idx}/{n}] 卡片: {t[:34]} @({cx},{cy})")
