@@ -16,6 +16,20 @@ function Log($m) {
     Add-Content -Path $log -Value $line -Encoding UTF8
 }
 
+# ---- 互斥锁：Grok Bot / 定时任务同时触发时只跑一个 ----
+$lockFile = Join-Path $logdir ".running"
+if (Test-Path $lockFile) {
+    $age = (Get-Date) - (Get-Item $lockFile).LastWriteTime
+    if ($age.TotalHours -lt 3) {
+        Write-Output "已有采集在运行（锁文件不到 3 小时），本次跳过"
+        exit 0
+    }
+    Remove-Item $lockFile -Force -ErrorAction SilentlyContinue
+}
+Set-Content -Path $lockFile -Value (Get-Date -Format "o") -Encoding UTF8
+
+try {
+
 Log "=== 每日知乎采集开始 ==="
 
 # 1. MuMu 启动
@@ -48,7 +62,7 @@ if (-not $ok) {
 Log "adb 就绪"
 
 # 3. 打开知乎并回到推荐流
-# 先把模拟器系统字号调大（1.3 倍），大字号截图在手机上看不费眼；设完必须重启知乎才生效
+# 系统字号设成 2.0（给老年读者看），设完必须重启知乎才生效
 & $adb -s $serial shell settings put system font_scale 2.0 2>&1 | Out-Null
 Log "系统字号 font_scale=2.0"
 & $adb -s $serial shell input keyevent KEYCODE_HOME 2>&1 | Out-Null
@@ -84,6 +98,10 @@ if (Test-Path $outdir) {
     Log ("采集完成: " + $longs.Count + " 条长图, " + $tiles.Count + " 张推特图 -> " + $outdir)
 } else {
     Log "没有生成任何长图"
+}
+
+} finally {
+    Remove-Item $lockFile -Force -ErrorAction SilentlyContinue
 }
 
 Log "=== 结束 ==="

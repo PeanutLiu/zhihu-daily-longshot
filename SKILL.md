@@ -39,6 +39,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_daily.ps1
 
 输出在 `ZHIHU_OUT`（默认仓库根目录）/`yyyy-MM-dd`/，长图文件名 `<日期>-<番号>.png`（如 `2026-12-03-01.png`），切片是 `2026-12-03-01-01.png`…，同目录还有 `index.md` 清单、`_titles.txt` 标题记录、`<长图名>_blocks.json` 图片块坐标。重跑只补没采过的，可断点续采。
 
+## 被 Grok Bot / 其他 agent 触发
+
+Grok Bot（或任何有本地命令执行能力的 agent）只需执行一行：
+
+```bat
+D:\自媒体\zhihu-shot\zhihu.bat
+```
+
+它会 `start` 一个隐藏窗口跑 `run_daily.ps1` 后**立即返回**，不会阻塞对话。跑完的产物在 `D:\自媒体\zhihu-shot\<日期>\`，日志在 `logs\run_YYYYMMDD_HHMM.log`，最后一行是 `=== 结束 ===`。
+
+- 互斥：`run_daily.ps1` 用锁文件 `logs\.running` 防重复触发，锁文件超过 3 小时视为残留可自动清理
+- 给 agent 看的说明：仓库根目录 `GROK.md`（触发命令、产物位置、怎么判断跑完、注意事项）
+- 已知账号：Grok Bot 里的 teammate「力天使^_^」（id `abce97f4-e692-4834-ba2c-e8bf03b91d7e`），其 teammate 元数据存在 `%APPDATA%\Grok Bot\sand-client-persistence\*.blob` 的 `{"schemaVersion":4,"value":{"rows":[...]}}` 里，云端 sandbox 路径 `/home/box/sand-data/agents/<id>/store.db`，本地无法直接改它的指令——要靠用户在对话里说一次「执行 `D:\自媒体\zhihu-shot\zhihu.bat`」或让它读 `GROK.md`
+
 ## 采集流程（脚本已实现）
 
 0. 启动前 `adb -s $serial shell settings put system font_scale 2.0`，再 `am force-stop com.zhihu.android` 重启 App 让字号生效 —— **字号放大 2 倍，老年人也能看清**（副作用：每屏内容变少约 45%，长图和切片相应变多，超长回答可能撞 `MAX_SHOTS`）
