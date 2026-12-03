@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Continue'
+﻿$ErrorActionPreference = 'Continue'
 
 # 可通过环境变量覆盖，默认值为本机安装位置
 $adb    = if ($env:ADB)          { $env:ADB }          else { "D:\DSH\tools\platform-tools\adb.exe" }
@@ -48,10 +48,15 @@ if (-not $ok) {
 Log "adb 就绪"
 
 # 3. 打开知乎并回到推荐流
+# 先把模拟器系统字号调大（1.3 倍），大字号截图在手机上看不费眼；设完必须重启知乎才生效
+& $adb -s $serial shell settings put system font_scale 1.3 2>&1 | Out-Null
+Log "系统字号 font_scale=1.3"
 & $adb -s $serial shell input keyevent KEYCODE_HOME 2>&1 | Out-Null
 Start-Sleep -Seconds 1
+& $adb -s $serial shell am force-stop com.zhihu.android 2>&1 | Out-Null
+Start-Sleep -Seconds 1
 & $adb -s $serial shell monkey -p com.zhihu.android -c android.intent.category.LAUNCHER 1 2>&1 | Out-Null
-Start-Sleep -Seconds 10
+Start-Sleep -Seconds 12
 & $adb -s $serial shell input tap 143 1836 2>&1 | Out-Null
 Start-Sleep -Seconds 3
 Log "知乎已打开"

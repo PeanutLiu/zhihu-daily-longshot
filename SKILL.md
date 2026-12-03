@@ -18,6 +18,8 @@ description: 在 Windows 上用 MuMu 安卓模拟器 + adb 从知乎 App 自动�
 
 模拟器默认 adb 端口 `16384`（`ADB_SERIAL=127.0.0.1:16384`）。屏幕按 1080x1920 设计，其他分辨率需改 `TOP_CROP` / `BOTTOM_CROP` / 手指坐标。
 
+**字号**：跑 `run_daily.ps1` 会自动把模拟器系统字号设成 `font_scale=1.3`（大字号截图更适合手机阅读）；手动跑 `zhihu_longshot.py` 前记得先设一次并重启知乎，否则还是小字。
+
 ## 用法
 
 ```powershell
@@ -39,6 +41,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_daily.ps1
 
 ## 采集流程（脚本已实现）
 
+0. 启动前 `adb -s $serial shell settings put system font_scale 1.3`，再 `am force-stop com.zhihu.android` 重启 App 让字号生效 —— **字号放大 1.3 倍，截图在手机上看不费眼**（副作用：每屏内容变少约 25%，长图和切片相应变多）
 1. `scroll_to_top()`：连拖 8 次回到回答顶部
 2. 每屏：`screencap` → `adb pull` → 裁掉顶部导航（`TOP_CROP=120`）与底部赞同栏（`BOTTOM_CROP=1845`）
 3. 相邻屏用 `cv2.matchTemplate(TM_SQDIFF_NORMED)` 在已拼图底部找重叠位置，PIL 增量 `paste` 拼接（**不要用 `np.vstack`**）
