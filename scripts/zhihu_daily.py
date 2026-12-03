@@ -1,6 +1,6 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """
-知乎每日 20 条高赞回答长图
+知乎每日 30 条高赞回答长图
 流程: 推荐流 -> 逐条点开 -> 逐屏截图拼接 -> 返回 -> 下一条
 """
 import os
@@ -100,7 +100,7 @@ def generate_index(outdir):
     print("清单已生成: " + os.path.join(outdir, "index.md"))
 
 
-def main(n=20):
+def main(n=30):
     outdir = os.path.join(r"D:\自媒体\zhihu-shot", datetime.date.today().isoformat())
     os.makedirs(outdir, exist_ok=True)
     day = os.path.basename(outdir)
@@ -168,5 +168,5 @@ def main(n=20):
 
 
 if __name__ == "__main__":
-    n = int(sys.argv[1]) if len(sys.argv) > 1 else 20
+    n = int(sys.argv[1]) if len(sys.argv) > 1 else 30
     main(n)

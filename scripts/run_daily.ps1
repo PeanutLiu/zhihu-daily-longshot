@@ -1,11 +1,11 @@
-﻿$ErrorActionPreference = 'Continue'
+$ErrorActionPreference = 'Continue'
 
 # 可通过环境变量覆盖，默认值为本机安装位置
 $adb    = if ($env:ADB)          { $env:ADB }          else { "D:\DSH\tools\platform-tools\adb.exe" }
 $serial = if ($env:ADB_SERIAL)   { $env:ADB_SERIAL }   else { "127.0.0.1:16384" }
 $mumu   = if ($env:MUMU_PLAYER)  { $env:MUMU_PLAYER }  else { "D:\Program Files\Netease\MuMu Player 12\shell\MuMuPlayer.exe" }
 $dir    = if ($env:ZHIHU_DIR)    { $env:ZHIHU_DIR }    else { Split-Path -Parent $PSScriptRoot }
-$count  = if ($env:ZHIHU_COUNT)  { [int]$env:ZHIHU_COUNT } else { 20 }
+$count  = if ($env:ZHIHU_COUNT)  { [int]$env:ZHIHU_COUNT } else { 30 }
 $logdir = Join-Path $dir "logs"
 New-Item -ItemType Directory -Force -Path $logdir | Out-Null
 $log = Join-Path $logdir ("run_" + (Get-Date -Format "yyyyMMdd_HHmm") + ".log")
@@ -20,8 +20,8 @@ function Log($m) {
 $lockFile = Join-Path $logdir ".running"
 if (Test-Path $lockFile) {
     $age = (Get-Date) - (Get-Item $lockFile).LastWriteTime
-    if ($age.TotalHours -lt 3) {
-        Write-Output "已有采集在运行（锁文件不到 3 小时），本次跳过"
+    if ($age.TotalHours -lt 6) {
+        Write-Output "已有采集在运行（锁文件不到 6 小时），本次跳过"
         exit 0
     }
     Remove-Item $lockFile -Force -ErrorAction SilentlyContinue

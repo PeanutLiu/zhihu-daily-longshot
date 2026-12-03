@@ -27,7 +27,7 @@ description: 在 Windows 上用 MuMu 安卓模拟器 + adb 从知乎 App 自动�
 cd scripts
 python zhihu_longshot.py capture out.png
 
-# 每日 20 条：从推荐流逐条点开采集
+# 每日 30 条：从推荐流逐条点开采集
 python zhihu_daily.py 20
 
 # 切片：长图 -> 1080x1350 推特图（同目录，文件名 = 原图名 + -01/-02…）
